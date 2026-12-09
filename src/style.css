@@ -2,24 +2,162 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  color: #f1f5f9;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+/* ------------------------------------------------------------------ */
+/* Design tokens: single source of truth for color.                     */
+/* Dark only for now (light mode intentionally out of scope).           */
+/* ------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+
+  /* RGB triplets let Tailwind compose alpha variants (e.g. bg-foot-left/10). */
+  --bg-base-rgb: 15 23 42;
+  --bg-base-2-rgb: 19 31 54;
+  --text-primary-rgb: 241 245 249;
+  --text-secondary-rgb: 203 213 225;
+  --text-muted-rgb: 148 163 184;
+  --text-faint-rgb: 100 116 139;
+  --accent-left-rgb: 56 189 248;
+  --accent-right-rgb: 249 115 22;
+  --accent-move-rgb: 245 158 11;
+  --accent-teal-rgb: 45 212 191;
+  --accent-ok-rgb: 52 211 153;
+  --accent-warn-rgb: 251 191 36;
+  --accent-danger-rgb: 251 113 133;
+
+  --bg-base: rgb(var(--bg-base-rgb));
+  --bg-base-2: rgb(var(--bg-base-2-rgb));
+  --bg-raised: rgba(30, 41, 59, 0.55);
+  --bg-sunken: rgba(2, 6, 23, 0.55);
+  --bg-hover: rgba(148, 163, 184, 0.09);
+
+  --border-l1: rgba(148, 163, 184, 0.16);
+  --border-l2: rgba(148, 163, 184, 0.3);
+
+  --text-primary: rgb(var(--text-primary-rgb));
+  --text-secondary: rgb(var(--text-secondary-rgb));
+  --text-muted: rgb(var(--text-muted-rgb));
+  --text-faint: rgb(var(--text-faint-rgb));
+
+  --accent-left: rgb(var(--accent-left-rgb));
+  --accent-right: rgb(var(--accent-right-rgb));
+  --accent-move: rgb(var(--accent-move-rgb));
+  --accent-teal: rgb(var(--accent-teal-rgb));
+  --accent-ok: rgb(var(--accent-ok-rgb));
+  --accent-warn: rgb(var(--accent-warn-rgb));
+  --accent-danger: rgb(var(--accent-danger-rgb));
+
+  /* Canvas-only tokens, mirrored by renderer.ts via getComputedStyle. */
+  --canvas-grid: rgba(148, 163, 184, 0.05);
+  --canvas-label: #e2e8f0;
+  --canvas-node-fill: #0f172a;
+  --canvas-node-stroke: #0284c7;
 }
 
-.ice-card {
-  background: rgba(30, 41, 59, 0.45);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.15);
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      Oxygen, Ubuntu, Cantarell, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Kill double-tap zoom and the grey tap flash on touch devices. */
+  button,
+  input,
+  select,
+  textarea,
+  canvas,
+  [role='slider'],
+  [role='link'] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-left);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgba(56, 189, 248, 0.3);
+  }
 }
 
-.glow-ice {
-  box-shadow: 0 0 15px rgba(56, 189, 248, 0.25);
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Horizontal trail: fade the edges so it reads as "scrollable". */
+  .trail-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 12px,
+      #000 calc(100% - 12px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 12px,
+      #000 calc(100% - 12px),
+      transparent 100%
+    );
+  }
+  .trail-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Bottom tab bar + safe area (iPhone home indicator). */
+  .safe-tabbar {
+    padding-bottom: calc(0.35rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .safe-page-bottom {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Progress control: thin visually, but a comfortable touch target. */
+  .progress-container {
+    cursor: pointer;
+  }
+  .progress-container::before {
+    content: '';
+    position: absolute;
+    inset: -14px 0 0 0;
+  }
+
+  .anim-overlay {
+    pointer-events: none;
+    text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+  }
+
+  .play-btn {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .play-btn:hover {
+    background-color: rgba(56, 189, 248, 0.2);
+  }
 }
 
 #canvas-container:fullscreen {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  background: var(--bg-base);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -34,25 +172,13 @@ body {
   height: 100vh !important;
 }
 
-.anim-overlay {
-  pointer-events: none;
-  text-shadow: 0 0 10px rgba(0,0,0,0.8);
-}
-
-.play-btn {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.play-btn:hover {
-  transform: scale(1.05);
-  background-color: rgba(56, 189, 248, 0.2);
-}
-
 #canvas-container:fullscreen #fullscreen-controls {
   opacity: 0;
   transition: opacity 0.3s ease;
 }
 
-#canvas-container:fullscreen:hover #fullscreen-controls {
+#canvas-container:fullscreen:hover #fullscreen-controls,
+#canvas-container:fullscreen:focus-within #fullscreen-controls {
   opacity: 1;
 }
 
@@ -63,18 +189,11 @@ body {
   top: -3px;
   width: 8px;
   height: 8px;
-  background: #fff;
+  background: var(--text-primary);
   border-radius: 50%;
-  box-shadow: 0 0 10px #38bdf8;
+  box-shadow: 0 0 10px var(--accent-left);
 }
 
-.progress-container {
-  cursor: pointer;
-  transition: height 0.2s;
-}
-.progress-container:hover {
-  height: 6px;
-}
 .progress-container:hover #anim-progress-bar::after {
   transform: scale(1.5);
 }
@@ -84,33 +203,24 @@ body {
   float: left;
   transition: opacity 0.2s;
 }
-.timeline-segment:hover {
-  filter: brightness(1.2);
-}
-
-.timeline-marker {
-  position: absolute;
-  top: 0;
-  width: 1px;
-  height: 100%;
-  background: rgba(255, 255, 255, 0.4);
-  z-index: 5;
-}
 
 #progress-tooltip {
   pointer-events: none;
   transform: translateX(-50%);
   transition: opacity 0.15s ease, transform 0.1s ease;
-  background: rgba(15, 23, 42, 0.95);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
-  border-radius: 8px;
-  padding: 6px 10px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-l2);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+  border-radius: 6px;
+  padding: 4px 8px;
 }
 
 .speed-btn.active {
   background-color: rgba(56, 189, 248, 0.25);
-  color: #38bdf8;
+  color: var(--accent-left);
   border-color: rgba(56, 189, 248, 0.5);
+}
+
+input[type='range'] {
+  accent-color: var(--accent-left);
 }

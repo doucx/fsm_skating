@@ -9,6 +9,11 @@ export default defineConfig({
     yaml(),
     VitePWA({
       registerType: 'autoUpdate',
+      // workbox-build's default production minifier (terser) crashes on
+      // Android/Termux ("Unexpected early exit"). Development mode still
+      // emits a working service worker, just unminified.
+      workbox: { mode: 'development' },
+      includeAssets: ['pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
         name: '花样滑冰 FSM 步法编排沙盒',
         short_name: 'FSM Skating',
@@ -16,16 +21,25 @@ export default defineConfig({
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',
+        orientation: 'any',
         icons: [
           {
             src: 'pwa-192x192.png',
             sizes: '192x192',
             type: 'image/png',
+            purpose: 'any',
           },
           {
             src: 'pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
           },
         ],
       },

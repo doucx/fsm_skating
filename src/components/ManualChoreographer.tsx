@@ -30,6 +30,8 @@ const STATE_DESC_MAP: Record<string, string> = {
   RBI: '右脚 (R) | 向后 (B) | 内刃 (I)',
 };
 
+type Feedback = { type: 'error' | 'ok'; text: string } | null;
+
 export function ManualChoreographer({
   engine,
   path,
@@ -42,6 +44,7 @@ export function ManualChoreographer({
   const [maxDiff, setMaxDiff] = useState(5);
   const [copySuccess, setCopySuccess] = useState(false);
   const [jsonText, setJsonText] = useState('');
+  const [feedback, setFeedback] = useState<Feedback>(null);
 
   const currStep = path[path.length - 1];
   const currStateObj = State.fromString(currStep.state);
@@ -61,9 +64,11 @@ export function ManualChoreographer({
     try {
       await navigator.clipboard.writeText(trajectorySource);
       setCopySuccess(true);
+      setFeedback({ type: 'ok', text: '已复制到剪贴板' });
       setTimeout(() => setCopySuccess(false), 1500);
     } catch (e) {
       console.error('复制失败: ', e);
+      setFeedback({ type: 'error', text: '复制失败，请手动选择文本复制。' });
     }
   };
 
@@ -72,24 +77,25 @@ export function ManualChoreographer({
     try {
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed) || parsed.length === 0) {
-        alert('导入失败：请输入合法的 JSON 数组');
+        setFeedback({ type: 'error', text: '请输入合法的 JSON 数组。' });
         return;
       }
       const statesList = parsed.map((item) => item.state).filter(Boolean);
       if (statesList.length < 1) {
-        alert('导入失败：数据中未包含有效状态。');
+        setFeedback({ type: 'error', text: '数据中未包含有效状态。' });
         return;
       }
 
       if (statesList.length === 1) {
         onImportPath([{ state: statesList[0], move: null }]);
+        setFeedback({ type: 'ok', text: '已导入 1 个状态。' });
         return;
       }
 
       const seq = statesList.join(' -> ');
       const res = engine.verifySequence(seq);
       if (!res.valid || !res.transitions) {
-        alert(`导入失败，校验未通过: ${res.error}`);
+        setFeedback({ type: 'error', text: `校验未通过：${res.error}` });
         return;
       }
 
@@ -112,72 +118,94 @@ export function ManualChoreographer({
       });
 
       onImportPath(newPath);
-    } catch (err: any) {
-      alert(`导入解析失败: ${err.message}`);
+      setFeedback({ type: 'ok', text: `已导入并校验通过 ${newPath.length} 个状态。` });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setFeedback({ type: 'error', text: `解析失败：${message}` });
     }
   };
 
   return (
-    <div className="ice-card rounded-2xl p-6 glow-ice">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg font-semibold flex items-center text-sky-300">
-          <i className="fa-solid fa-compass mr-2"></i> 1. 交互式手动编排沙盒
+    <section className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center text-sm font-semibold text-ink-2">
+          <i
+            className="fa-solid fa-compass mr-2 text-foot-left"
+            aria-hidden="true"
+          ></i>
+          手动编排
         </h2>
         <button
+          type="button"
           onClick={onReset}
-          className="text-xs text-rose-400 hover:text-rose-300 flex items-center transition"
+          className="flex min-h-[36px] items-center rounded-lg px-3 text-xs text-danger transition-colors hover:bg-hover"
         >
-          <i className="fa-solid fa-rotate-left mr-1"></i> 重置编排
+          <i className="fa-solid fa-rotate-left mr-1.5" aria-hidden="true"></i>
+          重置编排
         </button>
       </div>
 
       {/* 参数设定 */}
-      <div className="grid grid-cols-2 gap-4 mb-6">
-        <div>
-          <label className="block text-xs text-slate-400 mb-1">起始状态设定</label>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-muted">起始状态</span>
           <select
             value={path[0].state}
-            onChange={(e) => onSelectStartState((e.target as HTMLSelectElement).value)}
-            className="w-full bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg px-3 py-2 outline-none focus:border-sky-500"
+            onChange={(e) =>
+              onSelectStartState((e.target as HTMLSelectElement).value)
+            }
+            className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-3 text-sm text-ink-2 outline-none focus:border-foot-left"
           >
             {ALL_STATES.map((s) => (
               <option key={s.toString()} value={s.toString()}>
-                {s.toString()} - {STATE_DESC_MAP[s.toString()]}
+                {s.toString()} — {STATE_DESC_MAP[s.toString()]}
               </option>
             ))}
           </select>
-        </div>
+        </label>
 
-        <div>
-          <label className="block text-xs text-slate-400 mb-1">最大允许动作难度</label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-muted">最大动作难度</span>
           <select
             value={maxDiff}
-            onChange={(e) => setMaxDiff(parseInt((e.target as HTMLSelectElement).value))}
-            className="w-full bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg px-3 py-2 outline-none focus:border-sky-500"
+            onChange={(e) =>
+              setMaxDiff(parseInt((e.target as HTMLSelectElement).value))
+            }
+            className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-3 text-sm text-ink-2 outline-none focus:border-foot-left"
           >
             <option value={5}>难度 5 (全动作开放)</option>
             <option value={4}>难度 4 (不包含后外转三等)</option>
             <option value={3}>难度 3 (基础蹬冰/中度动作)</option>
             <option value={1}>难度 1 (标准蹬冰步)</option>
           </select>
-        </div>
+        </label>
       </div>
 
       {/* Canvas 渲染区 */}
       <CanvasView path={path} />
 
-      {/* 当前状态 Card */}
-      <div className="flex items-center space-x-4 bg-slate-800/60 border border-slate-700/50 rounded-xl p-4 mb-6">
-        <div className="bg-gradient-to-br from-sky-500 to-blue-600 rounded-lg p-3 text-center min-w-[70px] glow-ice">
-          <span className="text-2xl font-bold tracking-wider">{currStep.state}</span>
+      {/* 当前状态：左侧强调线，不用卡片 */}
+      <div className="flex items-center gap-3 border-l-2 border-foot-left pl-3">
+        <div className="min-w-[64px] rounded-lg bg-foot-left px-3 py-2 text-center">
+          <span className="text-xl font-bold tracking-wider text-surface">
+            {currStep.state}
+          </span>
         </div>
-        <div className="flex-1">
-          <h3 className="text-sm font-medium text-slate-200">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-medium text-ink-2">
             {STATE_DESC_MAP[currStep.state] || ''}
           </h3>
-          <p className="text-xs text-sky-400 mt-1 flex items-center">
-            <i className="fa-solid fa-yin-yang mr-1"></i> 滑行惯性圆弧:{' '}
-            <span className={`ml-1 font-semibold ${isCW ? 'text-sky-300' : 'text-teal-300'}`}>
+          <p className="mt-0.5 flex items-center text-xs text-muted">
+            <i
+              className="fa-solid fa-yin-yang mr-1 text-faint"
+              aria-hidden="true"
+            ></i>
+            滑行惯性圆弧：
+            <span
+              className={`ml-1 font-semibold ${
+                isCW ? 'text-foot-left' : 'text-teal'
+              }`}
+            >
               {isCW ? 'CW 顺时针 ↻' : 'CCW 逆时针 ↺'}
             </span>
           </p>
@@ -185,89 +213,134 @@ export function ManualChoreographer({
       </div>
 
       {/* 已规划轨迹 */}
-      <div className="mb-6">
-        <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-          🐾 已规划轨迹流向
+      <div className="border-t border-l1 pt-4">
+        <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">
+          已规划轨迹
         </h3>
-        <div className="bg-slate-900/60 rounded-xl p-4 min-h-[64px] flex flex-wrap items-center gap-2 border border-slate-800">
-          <ChoreographyTrail path={path} onUndo={onUndoMove} />
-        </div>
+        <ChoreographyTrail path={path} onUndo={onUndoMove} />
       </div>
 
       {/* 源码导入导出 */}
-      <div className="mb-6">
-        <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-          📦 轨迹流源代码（支持导入/导出）
+      <div className="border-t border-l1 pt-4">
+        <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">
+          轨迹源码（导入 / 导出）
         </h3>
-        <div className="flex space-x-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <textarea
             rows={3}
             value={jsonText || trajectorySource}
-            onInput={(e) => setJsonText((e.target as HTMLTextAreaElement).value)}
-            className="flex-1 bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs font-mono text-emerald-400 outline-none focus:border-sky-500"
+            onInput={(e) =>
+              setJsonText((e.target as HTMLTextAreaElement).value)
+            }
+            aria-label="轨迹源码"
+            className="min-h-[88px] flex-1 rounded-lg border border-l1 bg-sunken p-3 font-mono text-xs text-ok outline-none focus:border-foot-left"
           />
-          <div className="flex flex-col space-y-2 justify-center">
+          <div className="flex justify-center gap-2 sm:flex-col sm:justify-center">
             <button
+              type="button"
               onClick={handleCopy}
-              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-300 transition flex items-center justify-center space-x-1 min-w-[80px]"
+              className="flex min-h-[44px] min-w-[80px] items-center justify-center space-x-1 rounded-lg border border-l1 px-3 text-xs text-ink-2 transition-colors hover:bg-hover"
             >
-              <i className={`fa-solid ${copySuccess ? 'fa-check text-emerald-400' : 'fa-copy'}`}></i>
+              <i
+                className={`fa-solid ${
+                  copySuccess ? 'fa-check text-ok' : 'fa-copy'
+                }`}
+                aria-hidden="true"
+              ></i>
               <span>{copySuccess ? '已复制' : '复制'}</span>
             </button>
             <button
+              type="button"
               onClick={handleImport}
-              className="px-3 py-2 bg-sky-950 hover:bg-sky-900 border border-sky-800 rounded-lg text-xs text-sky-300 transition flex items-center justify-center space-x-1 min-w-[80px]"
+              className="flex min-h-[44px] min-w-[80px] items-center justify-center space-x-1 rounded-lg border border-foot-left/40 px-3 text-xs text-foot-left transition-colors hover:bg-foot-left/10"
             >
-              <i className="fa-solid fa-file-import"></i>
+              <i className="fa-solid fa-file-import" aria-hidden="true"></i>
               <span>导入</span>
             </button>
           </div>
         </div>
+        {feedback && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={`mt-2 flex items-start text-xs ${
+              feedback.type === 'error' ? 'text-danger' : 'text-ok'
+            }`}
+          >
+            <i
+              className={`fa-solid ${
+                feedback.type === 'error'
+                  ? 'fa-circle-xmark'
+                  : 'fa-circle-check'
+              } mr-1.5 mt-0.5`}
+              aria-hidden="true"
+            ></i>
+            <span>{feedback.text}</span>
+          </p>
+        )}
       </div>
 
       {/* FSM 引擎推荐分支 */}
-      <div>
-        <h3 className="text-xs font-semibold text-sky-400 uppercase tracking-wider mb-3">
-          ⬇️ FSM 动力学引擎推荐分支 (已排序)
+      <div className="border-t border-l1 pt-4">
+        <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">
+          <i
+            className="fa-solid fa-arrow-down mr-1.5 text-foot-left"
+            aria-hidden="true"
+          ></i>
+          推荐分支
         </h3>
-        <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-2">
+        <div className="max-h-[280px] overflow-y-auto">
           {options.length === 0 ? (
-            <p className="text-xs text-rose-400/80 p-2 border border-rose-950 bg-rose-950/20 rounded-lg">
-              ⚠️ 当前状态下没有符合最大难度限制的有效滑行变体！请宽限难度限制。
+            <p className="rounded-lg border border-danger/30 bg-danger/5 p-2 text-xs text-danger">
+              <i
+                className="fa-solid fa-triangle-exclamation mr-1.5"
+                aria-hidden="true"
+              ></i>
+              当前状态下没有符合最大难度限制的有效滑行变体，请放宽难度限制。
             </p>
           ) : (
             options.map((opt, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => onChooseNextMove(opt.target_state, opt.move)}
-                className="w-full text-left bg-slate-800/40 hover:bg-slate-700/60 border border-slate-700/60 rounded-xl p-3 flex justify-between items-center transition group"
+                className="group flex min-h-[56px] w-full items-center justify-between gap-3 border-b border-l1 px-1 py-3 text-left transition-colors hover:bg-hover"
               >
-                <div>
-                  <span className="font-bold text-slate-200 group-hover:text-sky-300 transition tracking-wider mr-2">
-                    {currStep.state} ──▶ {opt.target_state.toString()}
-                  </span>
-                  {opt.move.rotation_dir === 'CW' && (
-                    <span className="text-[10px] bg-sky-950 text-sky-300 border border-sky-800 px-1.5 py-0.5 rounded-md ml-2">
-                      ↻ 顺旋转
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-sm font-bold tracking-wider text-ink">
+                      {currStep.state}
                     </span>
-                  )}
-                  {opt.move.rotation_dir === 'CCW' && (
-                    <span className="text-[10px] bg-teal-950 text-teal-300 border border-teal-800 px-1.5 py-0.5 rounded-md ml-2">
-                      ↺ 逆旋转
+                    <i
+                      className="fa-solid fa-chevron-right text-[9px] text-faint"
+                      aria-hidden="true"
+                    ></i>
+                    <span className="font-mono text-sm font-bold tracking-wider text-foot-left">
+                      {opt.target_state.toString()}
                     </span>
-                  )}
-                  <div className="text-xs text-slate-400 mt-1">{opt.move.name}</div>
+                    {opt.move.rotation_dir === 'CW' && (
+                      <span className="rounded-md border border-foot-left/30 bg-foot-left/10 px-1.5 py-0.5 text-[10px] text-foot-left">
+                        ↻ 顺旋转
+                      </span>
+                    )}
+                    {opt.move.rotation_dir === 'CCW' && (
+                      <span className="rounded-md border border-teal/30 bg-teal/10 px-1.5 py-0.5 text-[10px] text-teal">
+                        ↺ 逆旋转
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 truncate text-xs text-muted">
+                    {opt.move.name}
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-xs font-semibold px-2 py-1 rounded bg-slate-900 border border-slate-700/80 text-sky-400">
-                    难度: {opt.move.difficulty}
-                  </span>
-                </div>
+                <span className="shrink-0 rounded border border-l1 bg-surface-2 px-2 py-1 text-xs font-semibold text-foot-left">
+                  {opt.move.difficulty}
+                </span>
               </button>
             ))
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

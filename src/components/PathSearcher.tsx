@@ -13,6 +13,47 @@ interface Props {
   onLoadPath: (path: StepItem[]) => void;
 }
 
+interface WeightSliderProps {
+  label: string;
+  value: number;
+  max: number;
+  step: number;
+  color: string;
+  onChange: (v: number) => void;
+}
+
+function WeightSlider({
+  label,
+  value,
+  max,
+  step,
+  color,
+  onChange,
+}: WeightSliderProps) {
+  return (
+    <label className="block">
+      <span className="mb-1 flex justify-between text-[11px]">
+        <span className="text-muted">{label}</span>
+        <span className="font-mono tabular-nums" style={{ color }}>
+          {value.toFixed(1)}
+        </span>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={max}
+        step={step}
+        value={value}
+        onInput={(e) =>
+          onChange(parseFloat((e.target as HTMLInputElement).value))
+        }
+        className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-l1 accent-foot-left"
+        style={{ accentColor: color }}
+      />
+    </label>
+  );
+}
+
 export function PathSearcher({ engine, onLoadPath }: Props) {
   const [tabMode, setTabMode] = useState<'basic' | 'advanced'>('basic');
   const [startState, setStartState] = useState('RFO');
@@ -26,7 +67,9 @@ export function PathSearcher({ engine, onLoadPath }: Props) {
   const [wBalance, setWBalance] = useState(15.0);
   const [wDiversity, setWDiversity] = useState(20.0);
 
-  const [results, setResults] = useState<Array<Array<[State, Move | null]>> | null>(null);
+  const [results, setResults] = useState<Array<Array<[State, Move | null]>> | null>(
+    null
+  );
 
   const handleSearch = () => {
     const startObj = State.fromString(startState);
@@ -57,48 +100,48 @@ export function PathSearcher({ engine, onLoadPath }: Props) {
     onLoadPath(path);
   };
 
+  const tabBtn = (target: 'basic' | 'advanced', label: string) => (
+    <button
+      type="button"
+      onClick={() => setTabMode(target)}
+      aria-pressed={tabMode === target}
+      className={`min-h-[32px] rounded-md px-2.5 text-[11px] font-bold transition-colors ${
+        tabMode === target
+          ? 'bg-foot-left text-surface'
+          : 'text-muted hover:text-ink-2'
+      }`}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <div className="ice-card rounded-2xl p-6">
-      <div className="flex justify-between items-center mb-3">
-        <h2 className="text-lg font-semibold flex items-center text-sky-400">
-          <i className="fa-solid fa-route mr-2"></i> 4. 物理路径搜索器
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center text-sm font-semibold text-foot-left">
+          <i className="fa-solid fa-route mr-2" aria-hidden="true"></i>
+          物理路径搜索器
         </h2>
-        <div className="flex bg-slate-800/80 rounded-lg p-0.5 border border-slate-700/50">
-          <button
-            onClick={() => setTabMode('basic')}
-            className={`px-3 py-1 text-[10px] font-bold rounded-md transition ${
-              tabMode === 'basic'
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            基础
-          </button>
-          <button
-            onClick={() => setTabMode('advanced')}
-            className={`px-3 py-1 text-[10px] font-bold rounded-md transition ${
-              tabMode === 'advanced'
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            高级
-          </button>
+        <div className="flex gap-1 rounded-lg border border-l1 p-1">
+          {tabBtn('basic', '基础')}
+          {tabBtn('advanced', '高级')}
         </div>
       </div>
 
-      <p className="text-xs text-slate-400 mb-4">
+      <p className="text-[11px] text-muted">
         基于物理规则与启发式度量，检索起止状态间指定步数的最优路径方案。
       </p>
 
-      <div className="space-y-3">
+      <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[10px] text-slate-400 mb-1">起始用刃状态</label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] text-muted">起始用刃状态</span>
             <select
               value={startState}
-              onChange={(e) => setStartState((e.target as HTMLSelectElement).value)}
-              className="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2 py-1.5 outline-none focus:border-sky-500"
+              onChange={(e) =>
+                setStartState((e.target as HTMLSelectElement).value)
+              }
+              className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-2 text-sm text-ink-2 outline-none focus:border-foot-left"
             >
               {ALL_STATES.map((s) => (
                 <option key={s.toString()} value={s.toString()}>
@@ -106,13 +149,15 @@ export function PathSearcher({ engine, onLoadPath }: Props) {
                 </option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block text-[10px] text-slate-400 mb-1">结束用刃状态</label>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] text-muted">结束用刃状态</span>
             <select
               value={endState}
-              onChange={(e) => setEndState((e.target as HTMLSelectElement).value)}
-              className="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2 py-1.5 outline-none focus:border-sky-500"
+              onChange={(e) =>
+                setEndState((e.target as HTMLSelectElement).value)
+              }
+              className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-2 text-sm text-ink-2 outline-none focus:border-foot-left"
             >
               {ALL_STATES.map((s) => (
                 <option key={s.toString()} value={s.toString()}>
@@ -120,137 +165,118 @@ export function PathSearcher({ engine, onLoadPath }: Props) {
                 </option>
               ))}
             </select>
-          </div>
+          </label>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          <div>
-            <label className="block text-[10px] text-slate-400 mb-1">中间间隔状态数</label>
+        <div className="grid grid-cols-3 gap-2">
+          <label className="block">
+            <span className="mb-1 block text-[11px] text-muted">中间状态数</span>
             <input
               type="number"
               value={interCount}
               min={0}
-              onInput={(e) => setInterCount(parseInt((e.target as HTMLInputElement).value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs outline-none text-slate-200"
+              onInput={(e) =>
+                setInterCount(parseInt((e.target as HTMLInputElement).value) || 0)
+              }
+              className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-2 text-sm text-ink-2 outline-none focus:border-foot-left"
             />
-          </div>
-          <div>
-            <label className="block text-[10px] text-slate-400 mb-1">最大动作难度</label>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] text-muted">最大难度</span>
             <input
               type="number"
               value={maxDiff}
               min={1}
               max={5}
-              onInput={(e) => setMaxDiff(parseInt((e.target as HTMLInputElement).value) || 1)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs outline-none text-slate-200"
+              onInput={(e) =>
+                setMaxDiff(parseInt((e.target as HTMLInputElement).value) || 1)
+              }
+              className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-2 text-sm text-ink-2 outline-none focus:border-foot-left"
             />
-          </div>
-          <div>
-            <label className="block text-[10px] text-slate-400 mb-1">最大结果数量</label>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] text-muted">结果数量</span>
             <input
               type="number"
               value={maxResults}
               min={1}
-              onInput={(e) => setMaxResults(parseInt((e.target as HTMLInputElement).value) || 1)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs outline-none text-slate-200"
+              onInput={(e) =>
+                setMaxResults(parseInt((e.target as HTMLInputElement).value) || 1)
+              }
+              className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-2 text-sm text-ink-2 outline-none focus:border-foot-left"
             />
-          </div>
+          </label>
         </div>
 
         {tabMode === 'advanced' && (
-          <div className="mb-4 p-4 bg-slate-950/40 rounded-xl border border-slate-800/60 space-y-4">
-            <h4 className="text-[10px] font-bold text-sky-500 uppercase tracking-widest flex items-center">
-              <i className="fa-solid fa-sliders mr-2"></i> A* 启发式搜索权重微调
+          <div className="flex flex-col gap-3 border-l-2 border-foot-left/50 bg-sunken p-3">
+            <h4 className="flex items-center text-[11px] font-bold uppercase tracking-widest text-foot-left">
+              <i className="fa-solid fa-sliders mr-2" aria-hidden="true"></i>
+              A* 启发式搜索权重
             </h4>
 
-            <div className="space-y-3">
-              <div>
-                <div className="flex justify-between text-[10px] mb-1">
-                  <span className="text-slate-400">单步执行代价 (Step Cost)</span>
-                  <span className="text-sky-400 font-mono">{wStep.toFixed(1)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={50}
-                  step={0.5}
-                  value={wStep}
-                  onInput={(e) => setWStep(parseFloat((e.target as HTMLInputElement).value))}
-                  className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-500"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[10px] mb-1">
-                  <span className="text-slate-400">难度奖励系数 (Diff Bonus)</span>
-                  <span className="text-amber-400 font-mono">{wDiff.toFixed(1)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={20}
-                  step={0.1}
-                  value={wDiff}
-                  onInput={(e) => setWDiff(parseFloat((e.target as HTMLInputElement).value))}
-                  className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[10px] mb-1">
-                  <span className="text-slate-400">方向失调惩罚 (Balance Penalty)</span>
-                  <span className="text-teal-400 font-mono">{wBalance.toFixed(1)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={50}
-                  step={0.5}
-                  value={wBalance}
-                  onInput={(e) => setWBalance(parseFloat((e.target as HTMLInputElement).value))}
-                  className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-500"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[10px] mb-1">
-                  <span className="text-slate-400">缺乏多样性惩罚 (Diversity Penalty)</span>
-                  <span className="text-indigo-400 font-mono">{wDiversity.toFixed(1)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={50}
-                  step={0.5}
-                  value={wDiversity}
-                  onInput={(e) => setWDiversity(parseFloat((e.target as HTMLInputElement).value))}
-                  className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
-                />
-              </div>
-            </div>
+            <WeightSlider
+              label="单步执行代价"
+              value={wStep}
+              max={50}
+              step={0.5}
+              color="var(--accent-left)"
+              onChange={setWStep}
+            />
+            <WeightSlider
+              label="难度奖励系数"
+              value={wDiff}
+              max={20}
+              step={0.1}
+              color="var(--accent-move)"
+              onChange={setWDiff}
+            />
+            <WeightSlider
+              label="方向失调惩罚"
+              value={wBalance}
+              max={50}
+              step={0.5}
+              color="var(--accent-teal)"
+              onChange={setWBalance}
+            />
+            <WeightSlider
+              label="多样性惩罚"
+              value={wDiversity}
+              max={50}
+              step={0.5}
+              color="var(--accent-danger)"
+              onChange={setWDiversity}
+            />
           </div>
         )}
 
         <button
+          type="button"
           onClick={handleSearch}
-          className="w-full bg-sky-600 hover:bg-sky-500 text-white font-medium py-2 rounded-lg text-sm transition shadow-lg shadow-sky-950/20"
+          className="min-h-[44px] w-full rounded-lg bg-foot-left text-sm font-medium text-surface transition-opacity hover:opacity-90"
         >
-          <i className="fa-solid fa-magnifying-glass mr-1"></i> 一键检索可行路径
+          <i className="fa-solid fa-magnifying-glass mr-1.5" aria-hidden="true"></i>
+          一键检索可行路径
         </button>
       </div>
 
       {/* 检索结果路线列表 */}
       {results && (
-        <div className="mt-4 space-y-3">
-          <h3 className="text-xs font-semibold text-sky-400 uppercase tracking-wider mb-2">
-            ⬇️ 检索结果路线列表
+        <div className="flex flex-col gap-2">
+          <h3 className="flex items-center text-[11px] font-semibold uppercase tracking-wider text-faint">
+            <i className="fa-solid fa-arrow-down mr-1.5 text-foot-left" aria-hidden="true"></i>
+            检索结果
           </h3>
           {results.length === 0 ? (
-            <p className="text-xs text-rose-400/80 p-2 border border-rose-950 bg-rose-950/20 rounded-lg">
-              ⚠️ 未检索到任何合规路径！请尝试改变起止用刃、调整间隔数或放宽难度限制。
+            <p className="rounded-lg border border-danger/30 bg-danger/5 p-2 text-xs text-danger">
+              <i
+                className="fa-solid fa-triangle-exclamation mr-1.5"
+                aria-hidden="true"
+              ></i>
+              未检索到任何合规路径，请调整起止用刃、间隔数或放宽难度限制。
             </p>
           ) : (
-            <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+            <div className="max-h-[320px] overflow-y-auto">
               {results.map((route, idx) => {
                 const totalDiff = route.reduce(
                   (sum, step) => sum + (step[1] ? step[1].difficulty : 0),
@@ -259,10 +285,11 @@ export function PathSearcher({ engine, onLoadPath }: Props) {
                 return (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => handleSelectRoute(route)}
-                    className="w-full text-left bg-slate-900/40 border border-slate-800 hover:border-sky-400/50 hover:bg-sky-400/5 p-4 rounded-xl transition-all group outline-none"
+                    className="group flex min-h-[56px] w-full items-center justify-between gap-3 border-b border-l1 px-1 py-3 text-left transition-colors hover:bg-hover"
                   >
-                    <div className="flex justify-between items-center">
+                    <div className="min-w-0 flex-1">
                       <ChoreographyTrail
                         path={route.map(([s, m]) => ({
                           state: s.toString(),
@@ -271,10 +298,10 @@ export function PathSearcher({ engine, onLoadPath }: Props) {
                         onUndo={() => {}}
                         isMini={true}
                       />
-                      <span className="text-[10px] font-semibold px-2 py-1 rounded bg-sky-950/60 text-sky-400 border border-sky-900 shrink-0 ml-4">
-                        难度: {totalDiff}
-                      </span>
                     </div>
+                    <span className="shrink-0 rounded border border-l1 bg-surface-2 px-2 py-1 text-[11px] font-semibold text-foot-left">
+                      {totalDiff}
+                    </span>
                   </button>
                 );
               })}
@@ -282,6 +309,6 @@ export function PathSearcher({ engine, onLoadPath }: Props) {
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

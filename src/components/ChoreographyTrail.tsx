@@ -9,9 +9,16 @@ interface Props {
   path: StepItem[];
   onUndo: () => void;
   isMini?: boolean;
+  /** Disable the built-in horizontal scroll (used inside result buttons). */
+  scrollable?: boolean;
 }
 
-export function ChoreographyTrail({ path, onUndo, isMini = false }: Props) {
+export function ChoreographyTrail({
+  path,
+  onUndo,
+  isMini = false,
+  scrollable = true,
+}: Props) {
   const size = isMini
     ? {
         state: 'px-1.5 py-0.5 text-[10px]',
@@ -26,8 +33,12 @@ export function ChoreographyTrail({ path, onUndo, isMini = false }: Props) {
         arrow: 'text-[9px]',
       };
 
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 overflow-hidden">
+  const trail = (
+    <div
+      className={`flex items-center gap-1.5 ${
+        scrollable ? 'trail-scroll' : 'flex-wrap'
+      } flex-nowrap`}
+    >
       {path.map((step, idx) => {
         const miniName = step.move ? step.move.name.split(' ')[0] : '';
         const rotIcon = step.move?.rotation_dir
@@ -37,46 +48,53 @@ export function ChoreographyTrail({ path, onUndo, isMini = false }: Props) {
           : '';
 
         return (
-          <span key={idx} className="flex items-center">
+          <span key={idx} className="flex shrink-0 items-center">
             <span
-              className={`${size.state} font-bold font-mono tracking-wider bg-sky-950 text-sky-300 rounded-md border border-sky-800 glow-ice flex items-center shrink-0`}
+              className={`${size.state} flex shrink-0 items-center rounded-md border border-foot-left/30 bg-foot-left/10 font-mono font-bold tracking-wider text-foot-left`}
             >
               {step.state}
             </span>
 
             {step.move && (
               <>
-                <span className={`${size.arrow} text-slate-600 self-center px-0.5`}>
-                  <i className="fa-solid fa-chevron-right"></i>
-                </span>
+                <i
+                  className={`fa-solid fa-chevron-right ${size.arrow} px-0.5 text-faint`}
+                  aria-hidden="true"
+                ></i>
                 <div
-                  className={`flex items-center space-x-1.5 ${size.move} bg-amber-950/40 border border-amber-500/40 rounded-md shadow-[0_0_10px_rgba(245,158,11,0.25)] text-amber-400 font-semibold shrink-0`}
+                  className={`flex shrink-0 items-center space-x-1.5 ${size.move} rounded-md border border-move/40 bg-move/10 font-semibold text-move`}
                 >
                   <span className="tracking-tight">
                     {miniName}
                     {rotIcon}
                   </span>
                   <span
-                    className={`px-1 py-0.2 bg-amber-500 text-slate-950 rounded-[3px] ${size.diff} font-extrabold leading-none scale-90 origin-right`}
+                    className={`${size.diff} rounded-[3px] bg-move px-1 py-0.2 font-extrabold leading-none text-surface`}
                   >
-                    {step.move.difficulty}级
+                    {step.move.difficulty}
                   </span>
                 </div>
-                <span className={`${size.arrow} text-slate-600 self-center px-0.5`}>
-                  <i className="fa-solid fa-chevron-right"></i>
-                </span>
               </>
             )}
           </span>
         );
       })}
+    </div>
+  );
 
-      {!isMini && path.length > 1 && (
+  if (isMini) return trail;
+
+  return (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">{trail}</div>
+      {path.length > 1 && (
         <button
+          type="button"
           onClick={onUndo}
-          className="ml-auto px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-md text-xs text-rose-400 transition"
+          className="shrink-0 rounded-md border border-l1 px-2.5 py-1.5 text-xs text-danger transition-colors hover:bg-hover"
         >
-          <i className="fa-solid fa-arrow-rotate-left mr-1"></i> 回撤
+          <i className="fa-solid fa-arrow-rotate-left mr-1" aria-hidden="true"></i>
+          回撤
         </button>
       )}
     </div>

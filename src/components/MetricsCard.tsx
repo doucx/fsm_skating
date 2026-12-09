@@ -27,68 +27,81 @@ export function MetricsCard({ path }: Props) {
   const cwWidth = totalRots > 0 ? (cwCount / totalRots) * 100 : 50;
 
   return (
-    <div className="ice-card rounded-2xl p-6">
-      <h2 className="text-lg font-semibold flex items-center text-teal-400 mb-4">
-        <i className="fa-solid fa-chart-line mr-2"></i> ISU 多样性与难度度量
+    <section className="flex flex-col gap-4">
+      <h2 className="flex items-center text-sm font-semibold text-teal">
+        <i className="fa-solid fa-chart-line mr-2" aria-hidden="true"></i>
+        ISU 多样性与难度度量
       </h2>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-slate-800/40 rounded-xl p-3 border border-slate-700/40">
-          <span className="block text-xs text-slate-400">总难度评分</span>
-          <span className="text-2xl font-bold text-teal-400">{totalDiff}</span>
+
+      <div className="grid grid-cols-2 border-y border-l1">
+        <div className="py-3 pr-4">
+          <span className="block text-[11px] text-muted">总难度评分</span>
+          <span className="font-mono text-2xl font-bold tabular-nums text-teal">
+            {totalDiff}
+          </span>
         </div>
-        <div className="bg-slate-800/40 rounded-xl p-3 border border-slate-700/40">
-          <span className="block text-xs text-slate-400">完成动作数</span>
-          <span className="text-2xl font-bold text-sky-400">{stepsCount} 步</span>
+        <div className="border-l border-l1 py-3 pl-4">
+          <span className="block text-[11px] text-muted">完成动作数</span>
+          <span className="font-mono text-2xl font-bold tabular-nums text-foot-left">
+            {stepsCount}
+            <span className="ml-1 text-sm font-normal text-muted">步</span>
+          </span>
         </div>
       </div>
 
-      <div className="mt-4 bg-slate-850 rounded-xl p-3 border border-slate-700/50">
-        <span className="block text-xs text-slate-400 mb-2">转体多样性平衡度分析</span>
-        <div className="flex items-center justify-between mb-1.5 text-xs">
-          <span className="text-slate-300">
-            顺时针 (CW) 次数: <strong className="text-sky-300">{cwCount}</strong>
+      <div>
+        <div className="mb-1.5 flex items-center justify-between text-xs">
+          <span className="text-ink-2">
+            顺时针 (CW)：<strong className="text-foot-left">{cwCount}</strong>
           </span>
-          <span className="text-slate-300">
-            逆时针 (CCW) 次数: <strong className="text-teal-300">{ccwCount}</strong>
+          <span className="text-ink-2">
+            逆时针 (CCW)：<strong className="text-teal">{ccwCount}</strong>
           </span>
         </div>
 
-        <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden flex">
+        <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-l1">
           <div
-            className="bg-sky-400 h-full transition-all"
+            className="h-full bg-foot-left transition-all"
             style={{ width: `${cwWidth}%` }}
           />
           <div
-            className="bg-teal-400 h-full transition-all"
+            className="h-full bg-teal transition-all"
             style={{ width: `${100 - cwWidth}%` }}
           />
         </div>
 
-        <p className="text-[11px] text-slate-400 mt-2 flex items-center">
+        <p className="mt-2 flex items-start text-[11px] text-muted">
           {totalRots > 0 ? (
             cwCount > 0 && ccwCount > 0 ? (
               <>
-                <i className="fa-solid fa-circle-check text-emerald-400 mr-1"></i>
-                <span className="text-emerald-400 font-semibold">
-                  双向平衡良好！符合 ISU 高级别评级要求。
+                <i
+                  className="fa-solid fa-circle-check mr-1.5 mt-0.5 text-ok"
+                  aria-hidden="true"
+                ></i>
+                <span className="text-ok">
+                  双向平衡良好，符合 ISU 高级别评级要求。
                 </span>
               </>
             ) : (
               <>
-                <i className="fa-solid fa-triangle-exclamation text-amber-400 mr-1"></i>
-                <span className="text-amber-400">
-                  目前仅包含单一转弯。建议增加交替方向。
-                </span>
+                <i
+                  className="fa-solid fa-triangle-exclamation mr-1.5 mt-0.5 text-warn"
+                  aria-hidden="true"
+                ></i>
+                <span className="text-warn">目前仅包含单一转弯，建议增加交替方向。</span>
               </>
             )
           ) : (
             <>
-              <i className="fa-solid fa-info-circle text-sky-400 mr-1"></i>
+              <i
+                className="fa-solid fa-info-circle mr-1.5 mt-0.5 text-foot-left"
+                aria-hidden="true"
+              ></i>
               <span>暂不包含显著转体类步法。</span>
             </>
           )}
         </p>
       </div>
-    </div>
+    </section>
   );
 }

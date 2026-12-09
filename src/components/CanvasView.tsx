@@ -8,10 +8,13 @@ interface Props {
 }
 
 const BASE_ANIM_DURATION = 1500;
+const SPEEDS = [0.5, 1.0, 1.5, 2.0];
 
 export function CanvasView({ path }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<CanvasRenderer | null>(null);
+  const progressRef = useRef<HTMLDivElement | null>(null);
+  const drawPathRef = useRef<() => void>(() => {});
 
   const [isAnimating, setIsAnimating] = useState(false);
   const [animProgress, setAnimProgress] = useState(0);
@@ -30,20 +33,22 @@ export function CanvasView({ path }: Props) {
   }, []);
 
   const drawPath = () => {
-    if (!canvasRef.current || !rendererRef.current) return;
     const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
-    const targetW = Math.floor(rect.width);
-    const targetH = Math.floor(rect.height);
+    if (!canvas || !rendererRef.current) return;
 
-    if (
-      targetW > 0 &&
-      targetH > 0 &&
-      (canvas.width !== targetW || canvas.height !== targetH)
-    ) {
-      canvas.width = targetW;
-      canvas.height = targetH;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const displayW = Math.max(1, Math.floor(rect.width));
+    const displayH = Math.max(1, Math.floor(rect.height));
+    const backingW = Math.round(displayW * dpr);
+    const backingH = Math.round(displayH * dpr);
+
+    if (canvas.width !== backingW || canvas.height !== backingH) {
+      canvas.width = backingW;
+      canvas.height = backingH;
     }
+
+    rendererRef.current.dpr = dpr;
 
     const geometry = computeGeometry(path);
     rendererRef.current.draw(geometry);
@@ -59,11 +64,24 @@ export function CanvasView({ path }: Props) {
     setTrackerInfo(tracker);
   };
 
+  drawPathRef.current = drawPath;
+
+  // Redraw whenever the path or playback head changes.
   useEffect(() => {
     drawPath();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, animProgress]);
 
-  // Animation Loop
+  // Keep the backing store in sync with layout (rotation / resize / fullscreen).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => drawPathRef.current());
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
+
+  // Animation loop
   useEffect(() => {
     if (!isAnimating) return;
 
@@ -119,87 +137,125 @@ export function CanvasView({ path }: Props) {
     }
   };
 
-  const handleProgressJump = (clientX: number, rect: DOMRect) => {
-    const x = clientX - rect.left;
-    const progress = Math.max(0, Math.min(1, x / rect.width));
+  /** Map a horizontal pointer position onto the playback head. */
+  const seek = (clientX: number) => {
+    const el = progressRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const progress = Math.max(
+      0,
+      Math.min(1, (clientX - rect.left) / rect.width)
+    );
     setAnimProgress(progress);
+  };
+
+  const handlePointerDown = (e: PointerEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    isDraggingRef.current = true;
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    seek(e.clientX);
+  };
+
+  const handlePointerMove = (e: PointerEvent) => {
+    const el = progressRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+
+    if (e.pointerType === 'mouse') {
+      setTooltipLeft(x);
+      setShowTooltip(true);
+      const ratio = Math.max(0, Math.min(1, x / rect.width));
+      setTooltipText(`${Math.round(ratio * 100)}%`);
+    }
+
+    if (isDraggingRef.current) seek(e.clientX);
+  };
+
+  const handlePointerUp = (e: PointerEvent) => {
+    isDraggingRef.current = false;
+    const el = e.currentTarget as HTMLElement;
+    try {
+      el.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleProgressKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const step = e.shiftKey ? 0.1 : 0.02;
+    setAnimProgress((prev) =>
+      Math.max(0, Math.min(1, prev + (e.key === 'ArrowRight' ? step : -step)))
+    );
   };
 
   const geometry = computeGeometry(path);
   const totalLength = geometry.arcs.reduce((acc, arc) => acc + arc.length, 0);
 
   return (
-    <div className="mb-6">
-      <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex justify-between items-center">
+    <div className="mb-5">
+      <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-faint">
         <span className="flex items-center">
-          <i className="fa-solid fa-person-skating mr-2 text-sky-400"></i>
-          ❄️ 轨迹动态模拟
+          <i
+            className="fa-solid fa-person-skating mr-2 text-foot-left"
+            aria-hidden="true"
+          ></i>
+          轨迹动态模拟
         </span>
-        <div className="flex items-center space-x-4">
-          <button
-            onClick={toggleAnimation}
-            className="play-btn px-3 py-1 rounded-md border border-sky-500/50 bg-sky-500/10 text-sky-400 text-[10px] flex items-center"
-          >
-            <i
-              className={`fa-solid ${
-                isAnimating
-                  ? 'fa-pause'
-                  : animProgress >= 1.0
-                  ? 'fa-rotate-right'
-                  : 'fa-play'
-              } mr-1.5`}
-            ></i>
-            <span>
-              {isAnimating
-                ? '暂停回放'
-                : animProgress >= 1.0
-                ? '再次播放'
-                : '开始回放'}
-            </span>
-          </button>
-          <button
-            onClick={toggleFullscreen}
-            className="text-[10px] text-slate-400 hover:text-sky-300 transition normal-case flex items-center"
-          >
-            <i className="fa-solid fa-expand mr-1"></i> 全屏
-          </button>
-        </div>
-      </h3>
+        <span className="tabular-nums">
+          {Math.round(animProgress * 100)}%
+        </span>
+      </div>
 
       <div
         id="canvas-container"
-        className="bg-slate-950/80 rounded-xl overflow-hidden border border-slate-800 glow-ice relative group"
+        className="group relative overflow-hidden rounded-xl border border-l1 bg-sunken"
       >
         {/* HUD Overlay */}
         {(isAnimating || animProgress > 0) && trackerInfo && (
-          <div className="anim-overlay absolute top-4 left-4 z-10">
-            <div className="bg-slate-950/90 backdrop-blur-xl border border-sky-500/20 rounded-xl p-4 min-w-[210px] shadow-2xl flex flex-col space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400 flex items-center">
-                  <i className="fa-solid fa-backward-step mr-1.5 text-slate-500"></i>{' '}
-                  刚刚的动作：
+          <div className="anim-overlay absolute left-3 top-3 z-10 sm:left-4 sm:top-4">
+            <div className="flex min-w-[190px] flex-col space-y-2 rounded-xl border border-l1 bg-surface/90 p-3 shadow-2xl backdrop-blur-xl sm:min-w-[210px] sm:space-y-3 sm:p-4">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="flex items-center text-muted">
+                  <i
+                    className="fa-solid fa-backward-step mr-1.5 text-faint"
+                    aria-hidden="true"
+                  ></i>
+                  上一动作
                 </span>
-                <span className="font-bold text-slate-300 truncate max-w-[100px]">
+                <span className="max-w-[100px] truncate font-bold text-ink-2">
                   {trackerInfo.prevMove}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between border-y border-slate-800/80 py-2">
-                <span className="text-slate-400 text-xs flex items-center">
-                  <i className="fa-solid fa-person-skating mr-1.5 text-sky-400"></i>{' '}
-                  滑行状态：
+              <div className="flex items-center justify-between gap-3 border-y border-l1 py-2">
+                <span className="flex items-center text-xs text-muted">
+                  <i
+                    className="fa-solid fa-person-skating mr-1.5 text-foot-left"
+                    aria-hidden="true"
+                  ></i>
+                  滑行状态
                 </span>
-                <span className="text-2xl font-black text-sky-400 font-mono tracking-tighter">
+                <span className="font-mono text-2xl font-black tracking-tighter text-foot-left">
                   {trackerInfo.state}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400 flex items-center">
-                  <i className="fa-solid fa-forward-step mr-1.5 text-amber-500"></i>{' '}
-                  下一个动作：
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="flex items-center text-muted">
+                  <i
+                    className="fa-solid fa-forward-step mr-1.5 text-move"
+                    aria-hidden="true"
+                  ></i>
+                  下一动作
                 </span>
-                <span className="font-bold text-amber-400 truncate max-w-[100px]">
+                <span className="max-w-[100px] truncate font-bold text-move">
                   {trackerInfo.nextMove}
                 </span>
               </div>
@@ -207,38 +263,25 @@ export function CanvasView({ path }: Props) {
           </div>
         )}
 
-        {/* Progress Bar Container */}
+        {/* Progress control: thin visually, comfortable to touch. */}
         <div
-          className="progress-container absolute bottom-0 left-0 w-full h-1.5 bg-slate-950/80 z-20 overflow-visible"
-          onMouseDown={(e) => {
-            isDraggingRef.current = true;
-            const rect = e.currentTarget.getBoundingClientRect();
-            handleProgressJump(e.clientX, rect);
-
-            const onMouseMove = (moveEvt: MouseEvent) => {
-              if (isDraggingRef.current) handleProgressJump(moveEvt.clientX, rect);
-            };
-            const onMouseUp = () => {
-              isDraggingRef.current = false;
-              window.removeEventListener('mousemove', onMouseMove);
-              window.removeEventListener('mouseup', onMouseUp);
-            };
-            window.addEventListener('mousemove', onMouseMove);
-            window.addEventListener('mouseup', onMouseUp);
-          }}
-          onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            setTooltipLeft(x);
-            setShowTooltip(true);
-
-            const hoverProgress = Math.max(0, Math.min(1, x / rect.width));
-            setTooltipText(`${Math.round(hoverProgress * 100)}%`);
-          }}
-          onMouseLeave={() => setShowTooltip(false)}
+          ref={progressRef}
+          role="slider"
+          tabIndex={0}
+          aria-label="回放进度"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(animProgress * 100)}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={() => setShowTooltip(false)}
+          onKeyDown={handleProgressKey}
+          className="progress-container absolute inset-x-0 bottom-0 z-20 h-1.5 touch-none overflow-visible bg-surface/80"
         >
           {/* Segments Layer */}
-          <div className="absolute inset-0 w-full h-full flex overflow-hidden opacity-40">
+          <div className="absolute inset-0 flex h-full w-full overflow-hidden opacity-40">
             {totalLength > 0 &&
               geometry.arcs.map((arc, idx) => {
                 const widthPercent = (arc.length / totalLength) * 100;
@@ -249,7 +292,9 @@ export function CanvasView({ path }: Props) {
                     className="timeline-segment"
                     style={{
                       width: `${widthPercent}%`,
-                      backgroundColor: isLeft ? '#0ea5e9' : '#f97316',
+                      backgroundColor: isLeft
+                        ? 'var(--accent-left)'
+                        : 'var(--accent-right)',
                     }}
                   />
                 );
@@ -259,17 +304,17 @@ export function CanvasView({ path }: Props) {
           {/* Progress Bar */}
           <div
             id="anim-progress-bar"
-            className="h-full bg-white/40 shadow-[0_0_8px_rgba(255,255,255,0.6)] relative z-10 pointer-events-none"
+            className="pointer-events-none relative z-10 h-full bg-ink/40 shadow-[0_0_8px_var(--text-primary)]"
             style={{ width: `${animProgress * 100}%` }}
           >
-            <div className="absolute right-0 top-0 h-full w-0.5 bg-white shadow-[0_0_10px_#fff]"></div>
+            <div className="absolute right-0 top-0 h-full w-0.5 bg-ink"></div>
           </div>
 
           {/* Tooltip */}
           {showTooltip && (
             <div
               id="progress-tooltip"
-              className="absolute bottom-4 bg-slate-900 border border-slate-700 px-2 py-1 rounded text-[10px] text-slate-300 whitespace-nowrap z-30"
+              className="absolute bottom-4 z-30 whitespace-nowrap text-[10px] text-ink-2"
               style={{ left: `${tooltipLeft}px`, opacity: 1 }}
             >
               {tooltipText}
@@ -277,57 +322,60 @@ export function CanvasView({ path }: Props) {
           )}
         </div>
 
-        {/* Controls Overlay */}
+        {/* Controls Overlay: always visible on touch, hover on desktop. */}
         <div
           id="fullscreen-controls"
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+          className="pointer-events-none absolute bottom-6 left-1/2 z-30 -translate-x-1/2 opacity-100 transition-opacity duration-300 focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100"
         >
-          <div className="bg-slate-900/90 backdrop-blur-xl border border-sky-500/20 rounded-full px-6 py-2.5 flex items-center space-x-6 shadow-2xl pointer-events-auto">
+          <div className="pointer-events-auto flex items-center space-x-4 rounded-full border border-l1 bg-surface/90 px-4 py-2 shadow-2xl backdrop-blur-xl sm:space-x-6 sm:px-6 sm:py-2.5">
             <button
+              type="button"
               onClick={toggleAnimation}
-              className="text-sky-400 hover:text-sky-300 transition-colors flex items-center space-x-2"
+              aria-label={isAnimating ? '暂停回放' : '开始回放'}
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center space-x-2 text-foot-left transition-colors hover:text-foot-left/80"
             >
               <i
                 className={`fa-solid ${isAnimating ? 'fa-pause' : 'fa-play'} text-lg`}
+                aria-hidden="true"
               ></i>
-              <span className="text-xs font-bold uppercase tracking-widest">
+              <span className="hidden text-xs font-bold uppercase tracking-widest sm:inline">
                 {isAnimating ? '暂停' : '播放'}
               </span>
             </button>
-            <div className="h-4 w-[1px] bg-slate-700"></div>
+            <div className="h-4 w-px bg-l2"></div>
             <div className="flex items-center space-x-1">
-              <button
-                onClick={() => setPlaybackSpeed(0.5)}
-                className={`speed-btn px-2 py-0.5 rounded text-[10px] border border-transparent ${
-                  playbackSpeed === 0.5 ? 'active' : 'text-slate-500 hover:text-slate-300'
-                }`}
-              >
-                0.5x
-              </button>
-              <button
-                onClick={() => setPlaybackSpeed(1.0)}
-                className={`speed-btn px-2 py-0.5 rounded text-[10px] border border-transparent ${
-                  playbackSpeed === 1.0 ? 'active' : 'text-slate-500 hover:text-slate-300'
-                }`}
-              >
-                1.0x
-              </button>
+              {SPEEDS.map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  onClick={() => setPlaybackSpeed(speed)}
+                  aria-pressed={playbackSpeed === speed}
+                  className={`speed-btn min-h-[36px] rounded border border-transparent px-2 py-0.5 text-[10px] ${
+                    playbackSpeed === speed
+                      ? 'active'
+                      : 'text-faint hover:text-ink-2'
+                  }`}
+                >
+                  {speed.toFixed(1)}x
+                </button>
+              ))}
             </div>
-            <div className="h-4 w-[1px] bg-slate-700"></div>
+            <div className="h-4 w-px bg-l2"></div>
             <button
+              type="button"
               onClick={toggleFullscreen}
-              className="text-slate-400 hover:text-white transition-colors"
+              aria-label="切换全屏"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center text-muted transition-colors hover:text-ink"
             >
-              <i className="fa-solid fa-compress"></i>
+              <i className="fa-solid fa-expand" aria-hidden="true"></i>
             </button>
           </div>
         </div>
 
         <canvas
           ref={canvasRef}
-          className="w-full h-[200px] block"
-          width={600}
-          height={200}
+          className="block w-full"
+          style={{ height: 'clamp(280px, 45vh, 560px)' }}
         />
       </div>
     </div>

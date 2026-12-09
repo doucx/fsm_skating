@@ -1,5 +1,10 @@
 import { useState } from 'preact/hooks';
-import { ChoreographyEngine, Move, VerificationResponse, MoveVerificationResponse } from '../services/engine';
+import {
+  ChoreographyEngine,
+  Move,
+  VerificationResponse,
+  MoveVerificationResponse,
+} from '../services/engine';
 import { ALL_STATES } from '../domain/models';
 import { ChoreographyTrail } from './ChoreographyTrail';
 
@@ -18,7 +23,9 @@ export function SequenceVerifier({ engine, onLoadPath }: Props) {
   const [startStateSelect, setStartStateSelect] = useState('');
   const [inputVal, setInputVal] = useState('LFO -> LFI -> RFI -> RBO');
   const [stateResult, setStateResult] = useState<VerificationResponse | null>(null);
-  const [moveResult, setMoveResult] = useState<MoveVerificationResponse | null>(null);
+  const [moveResult, setMoveResult] = useState<MoveVerificationResponse | null>(
+    null
+  );
 
   const handleVerify = () => {
     if (!inputVal.trim()) return;
@@ -70,51 +77,52 @@ export function SequenceVerifier({ engine, onLoadPath }: Props) {
     onLoadPath(path);
   };
 
+  const modeBtn = (target: 'state' | 'move', label: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        setMode(target);
+        setInputVal(
+          target === 'state'
+            ? 'LFO -> LFI -> RFI -> RBO'
+            : 'stroke -> forward_inside_three_turn'
+        );
+      }}
+      aria-pressed={mode === target}
+      className={`min-h-[40px] flex-1 rounded-md px-2 text-xs font-semibold transition-colors ${
+        mode === target
+          ? 'bg-ok text-surface'
+          : 'text-muted hover:bg-hover hover:text-ink-2'
+      }`}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <div className="ice-card rounded-2xl p-6">
-      <h2 className="text-lg font-semibold flex items-center text-emerald-400 mb-3">
-        <i className="fa-solid fa-spell-check mr-2"></i> 2. 物理步法序列校验器
+    <section className="flex flex-col gap-3">
+      <h2 className="flex items-center text-sm font-semibold text-ok">
+        <i className="fa-solid fa-spell-check mr-2" aria-hidden="true"></i>
+        步法序列校验器
       </h2>
 
       {/* 模式切换 */}
-      <div className="flex space-x-2 mb-4">
-        <button
-          onClick={() => {
-            setMode('state');
-            setInputVal('LFO -> LFI -> RFI -> RBO');
-          }}
-          className={`flex-1 py-1.5 text-xs font-semibold rounded transition ${
-            mode === 'state'
-              ? 'bg-emerald-600 text-white border border-emerald-500'
-              : 'bg-slate-800 text-slate-300 border border-slate-700/60'
-          }`}
-        >
-          状态流校验
-        </button>
-        <button
-          onClick={() => {
-            setMode('move');
-            setInputVal('stroke -> forward_inside_three_turn');
-          }}
-          className={`flex-1 py-1.5 text-xs font-semibold rounded transition ${
-            mode === 'move'
-              ? 'bg-emerald-600 text-white border border-emerald-500'
-              : 'bg-slate-800 text-slate-300 border border-slate-700/60'
-          }`}
-        >
-          步法流校验
-        </button>
+      <div className="flex gap-1 rounded-lg border border-l1 p-1">
+        {modeBtn('state', '状态流校验')}
+        {modeBtn('move', '步法流校验')}
       </div>
 
       {mode === 'move' && (
-        <div className="mb-3">
-          <label className="block text-[10px] text-slate-400 mb-1">
-            起始用刃状态 (可选，默认自动推导)
-          </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] text-muted">
+            起始用刃状态（可选，默认自动推导）
+          </span>
           <select
             value={startStateSelect}
-            onChange={(e) => setStartStateSelect((e.target as HTMLSelectElement).value)}
-            className="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2 py-1.5 outline-none focus:border-emerald-500"
+            onChange={(e) =>
+              setStartStateSelect((e.target as HTMLSelectElement).value)
+            }
+            className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-3 text-sm text-ink-2 outline-none focus:border-ok"
           >
             <option value="">自动推导</option>
             {ALL_STATES.map((s) => (
@@ -123,16 +131,16 @@ export function SequenceVerifier({ engine, onLoadPath }: Props) {
               </option>
             ))}
           </select>
-        </div>
+        </label>
       )}
 
-      <p className="text-xs text-slate-400 mb-3">
+      <p className="text-[11px] text-muted">
         {mode === 'state'
-          ? '支持对任意输入的边缘状态转移序列进行分析翻译。'
-          : '输入一组纯步法动作 ID（逗号或空格、英文箭头隔开），自动推导演化轨迹。'}
+          ? '对任意输入的边缘状态转移序列进行分析翻译。'
+          : '输入一组纯步法动作 ID（逗号、空格或英文箭头隔开），自动推导演化轨迹。'}
       </p>
 
-      <div className="space-y-3">
+      <div className="flex flex-col gap-2">
         <input
           type="text"
           value={inputVal}
@@ -142,60 +150,73 @@ export function SequenceVerifier({ engine, onLoadPath }: Props) {
               ? '例: LFO -> LFI -> RFI -> RBO'
               : '例: stroke -> forward_inside_three_turn'
           }
-          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-emerald-500 text-slate-200"
+          aria-label="待校验序列"
+          className="min-h-[44px] w-full rounded-lg border border-l1 bg-surface-2 px-3 text-sm text-ink-2 outline-none focus:border-ok"
         />
         <button
+          type="button"
           onClick={handleVerify}
-          className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 rounded-lg text-sm transition shadow-lg shadow-emerald-950/20"
+          className="min-h-[44px] w-full rounded-lg bg-ok text-sm font-medium text-surface transition-opacity hover:opacity-90"
         >
-          <i className="fa-solid fa-magnifying-glass mr-1"></i> 进行验证解析
+          <i className="fa-solid fa-magnifying-glass mr-1.5" aria-hidden="true"></i>
+          进行验证解析
         </button>
       </div>
 
       {/* 结果展示 */}
       {stateResult && (
-        <div className="mt-4 space-y-3">
+        <div className="flex flex-col gap-2">
           {!stateResult.valid ? (
-            <div className="p-4 rounded-xl text-sm border border-rose-950 bg-rose-950/20">
-              <p className="text-rose-400 font-semibold">
-                <i className="fa-solid fa-circle-xmark mr-1"></i> 校验失败
+            <div className="border-l-2 border-danger pl-3 text-sm">
+              <p className="font-semibold text-danger">
+                <i className="fa-solid fa-circle-xmark mr-1.5" aria-hidden="true"></i>
+                校验失败
               </p>
-              <p className="text-xs text-slate-300 mt-2">{stateResult.error}</p>
+              <p className="mt-1 text-xs text-ink-2">{stateResult.error}</p>
             </div>
           ) : (
             <>
-              <div className="px-4 py-2 bg-emerald-950/20 border border-emerald-900/50 rounded-lg flex items-center justify-between">
-                <p className="text-emerald-400 text-xs font-bold flex items-center">
-                  <i className="fa-solid fa-circle-check mr-2"></i> 验证成功
+              <div className="flex items-center justify-between border-l-2 border-ok pl-3">
+                <p className="flex items-center text-xs font-bold text-ok">
+                  <i className="fa-solid fa-circle-check mr-2" aria-hidden="true"></i>
+                  验证成功
                 </p>
-                <span className="text-[10px] text-slate-500 font-mono">Verified Path</span>
+                <span className="text-[11px] text-muted">
+                  总难度 {stateResult.total_difficulty}
+                </span>
               </div>
 
               <button
+                type="button"
                 onClick={handleLoadStatePath}
-                className="w-full text-left bg-slate-900/40 border border-slate-800 hover:border-sky-400/50 hover:bg-sky-400/5 p-4 rounded-xl transition-all group"
+                className="w-full rounded-lg border border-l1 p-3 text-left transition-colors hover:border-foot-left/50 hover:bg-hover"
               >
-                <div className="flex justify-between items-center">
-                  <ChoreographyTrail
-                    path={stateResult.transitions!.reduce<StepItem[]>((acc, t, idx) => {
+                <ChoreographyTrail
+                  path={stateResult.transitions!.reduce<StepItem[]>(
+                    (acc, t, idx) => {
                       if (idx === 0)
-                        acc.push({ state: t.from_state.toString(), move: t.selected_move });
+                        acc.push({
+                          state: t.from_state.toString(),
+                          move: t.selected_move,
+                        });
                       else acc[acc.length - 1].move = t.selected_move;
                       acc.push({ state: t.to_state.toString(), move: null });
                       return acc;
-                    }, [])}
-                    onUndo={() => {}}
-                    isMini={true}
-                  />
-                  <span className="text-[10px] font-semibold px-2 py-1 rounded bg-sky-950/60 text-sky-400 border border-sky-900 shrink-0 ml-4">
-                    难度: {stateResult.total_difficulty}
-                  </span>
-                </div>
+                    },
+                    []
+                  )}
+                  onUndo={() => {}}
+                  isMini={true}
+                />
+                <span className="mt-2 block text-[11px] text-muted">
+                  点击载入此路径
+                </span>
               </button>
 
               {stateResult.is_ambiguous && (
-                <div className="text-[10px] text-amber-400/80 bg-amber-950/20 p-2 rounded border border-amber-900/50">
-                  <i className="fa-solid fa-circle-nodes mr-1"></i> 存在物理歧义候选动作。
+                <div className="rounded border border-warn/30 bg-warn/5 p-2 text-[11px] text-warn">
+                  <i className="fa-solid fa-circle-nodes mr-1" aria-hidden="true"></i>
+                  存在物理歧义候选动作。
                 </div>
               )}
             </>
@@ -204,48 +225,54 @@ export function SequenceVerifier({ engine, onLoadPath }: Props) {
       )}
 
       {moveResult && (
-        <div className="mt-4 space-y-3">
+        <div className="flex flex-col gap-2">
           {!moveResult.valid ? (
-            <div className="p-4 rounded-xl text-sm border border-rose-950 bg-rose-950/20">
-              <p className="text-rose-400 font-semibold">
-                <i className="fa-solid fa-circle-xmark mr-1"></i> 校验失败
+            <div className="border-l-2 border-danger pl-3 text-sm">
+              <p className="font-semibold text-danger">
+                <i className="fa-solid fa-circle-xmark mr-1.5" aria-hidden="true"></i>
+                校验失败
               </p>
-              <p className="text-xs text-slate-300 mt-2">{moveResult.error}</p>
+              <p className="mt-1 text-xs text-ink-2">{moveResult.error}</p>
             </div>
           ) : (
             <>
-              <div className="px-4 py-2 bg-emerald-950/20 border border-emerald-900/50 rounded-lg flex items-center justify-between">
-                <p className="text-emerald-400 text-xs font-bold flex items-center">
-                  <i className="fa-solid fa-circle-check mr-2"></i> 演算成功
+              <div className="flex items-center justify-between border-l-2 border-ok pl-3">
+                <p className="flex items-center text-xs font-bold text-ok">
+                  <i className="fa-solid fa-circle-check mr-2" aria-hidden="true"></i>
+                  演算成功
                 </p>
-                <span className="text-[10px] text-slate-500 font-mono">Trace Inference</span>
+                <span className="text-[11px] text-muted">
+                  总难度 {moveResult.total_difficulty}
+                </span>
               </div>
 
               <button
+                type="button"
                 onClick={handleLoadMovePath}
-                className="w-full text-left bg-slate-900/40 border border-slate-800 hover:border-sky-400/50 hover:bg-sky-400/5 p-4 rounded-xl transition-all group"
+                className="w-full rounded-lg border border-l1 p-3 text-left transition-colors hover:border-foot-left/50 hover:bg-hover"
               >
-                <div className="flex justify-between items-center">
-                  <ChoreographyTrail
-                    path={moveResult.trace!.reduce<StepItem[]>((acc, step, idx) => {
-                      if (idx === 0)
-                        acc.push({ state: step.from_state.toString(), move: step.move });
-                      else acc[acc.length - 1].move = step.move;
-                      acc.push({ state: step.to_state.toString(), move: null });
-                      return acc;
-                    }, [])}
-                    onUndo={() => {}}
-                    isMini={true}
-                  />
-                  <span className="text-[10px] font-semibold px-2 py-1 rounded bg-sky-950/60 text-sky-400 border border-sky-900 shrink-0 ml-4">
-                    难度: {moveResult.total_difficulty}
-                  </span>
-                </div>
+                <ChoreographyTrail
+                  path={moveResult.trace!.reduce<StepItem[]>((acc, step, idx) => {
+                    if (idx === 0)
+                      acc.push({
+                        state: step.from_state.toString(),
+                        move: step.move,
+                      });
+                    else acc[acc.length - 1].move = step.move;
+                    acc.push({ state: step.to_state.toString(), move: null });
+                    return acc;
+                  }, [])}
+                  onUndo={() => {}}
+                  isMini={true}
+                />
+                <span className="mt-2 block text-[11px] text-muted">
+                  点击载入此路径
+                </span>
               </button>
             </>
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
