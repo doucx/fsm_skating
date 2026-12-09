@@ -10,6 +10,160 @@ interface Props {
 const BASE_ANIM_DURATION = 1500;
 const SPEEDS = [0.5, 1.0, 1.5, 2.0];
 
+/** Full-detail HUD shown over the canvas (fullscreen only, where there is room). */
+function TrackerCard({ info }: { info: TrackerInfo | null }) {
+  return (
+    <div className="anim-overlay absolute left-3 top-3 z-10 sm:left-4 sm:top-4">
+      <div className="flex min-w-[190px] flex-col space-y-2 rounded-xl border border-l1 bg-surface/90 p-3 shadow-2xl backdrop-blur-xl sm:min-w-[210px] sm:space-y-3 sm:p-4">
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="flex items-center text-muted">
+            <i
+              className="fa-solid fa-backward-step mr-1.5 text-faint"
+              aria-hidden="true"
+            ></i>
+            上一动作
+          </span>
+          <span className="max-w-[100px] truncate font-bold text-ink-2">
+            {info?.prevMove ?? '—'}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-y border-l1 py-2">
+          <span className="flex items-center text-xs text-muted">
+            <i
+              className="fa-solid fa-person-skating mr-1.5 text-foot-left"
+              aria-hidden="true"
+            ></i>
+            滑行状态
+          </span>
+          <span className="font-mono text-2xl font-black tracking-tighter text-foot-left">
+            {info?.state ?? '—'}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="flex items-center text-muted">
+            <i
+              className="fa-solid fa-forward-step mr-1.5 text-move"
+              aria-hidden="true"
+            ></i>
+            下一动作
+          </span>
+          <span className="max-w-[100px] truncate font-bold text-move">
+            {info?.nextMove ?? '—'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Inline HUD: a fixed-height single-row status bar below the canvas.
+ * Always occupies the same height (even when idle) so starting playback
+ * never shifts the layout.
+ */
+function TrackerBar({ info }: { info: TrackerInfo | null }) {
+  return (
+    <div className="mt-2 flex h-11 items-center gap-3 rounded-lg border border-l1 bg-surface-2/50 px-3 text-xs">
+      <span className="flex min-w-0 flex-1 items-center gap-1.5 text-muted">
+        <i
+          className="fa-solid fa-backward-step shrink-0 text-[10px] text-faint"
+          aria-hidden="true"
+        ></i>
+        <span className="truncate font-semibold text-ink-2">
+          {info?.prevMove ?? '—'}
+        </span>
+      </span>
+
+      <span className="h-5 w-px shrink-0 bg-l2" aria-hidden="true"></span>
+
+      <span className="shrink-0 font-mono text-base font-black tracking-tight text-foot-left">
+        {info?.state ?? '—'}
+      </span>
+
+      <span className="h-5 w-px shrink-0 bg-l2" aria-hidden="true"></span>
+
+      <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-muted">
+        <span className="truncate font-semibold text-move">
+          {info?.nextMove ?? '—'}
+        </span>
+        <i
+          className="fa-solid fa-forward-step shrink-0 text-[10px] text-faint"
+          aria-hidden="true"
+        ></i>
+      </span>
+    </div>
+  );
+}
+
+interface ControlsProps {
+  isAnimating: boolean;
+  playbackSpeed: number;
+  onToggleAnimation: () => void;
+  onSpeedChange: (speed: number) => void;
+  onToggleFullscreen: () => void;
+}
+
+/** Shared playback controls; the wrapper decides pill (fullscreen) vs bar (inline). */
+function ControlsContent({
+  isAnimating,
+  playbackSpeed,
+  onToggleAnimation,
+  onSpeedChange,
+  onToggleFullscreen,
+}: ControlsProps) {
+  return (
+    <div className="flex w-full items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={onToggleAnimation}
+        aria-label={isAnimating ? '暂停回放' : '开始回放'}
+        className="flex min-h-[40px] min-w-[40px] items-center justify-center space-x-2 text-foot-left transition-colors hover:text-foot-left/80"
+      >
+        <i
+          className={`fa-solid ${isAnimating ? 'fa-pause' : 'fa-play'} text-lg`}
+          aria-hidden="true"
+        ></i>
+        <span className="hidden text-xs font-bold uppercase tracking-widest sm:inline">
+          {isAnimating ? '暂停' : '播放'}
+        </span>
+      </button>
+
+      <div className="h-4 w-px bg-l2" aria-hidden="true"></div>
+
+      <div className="flex items-center gap-1">
+        {SPEEDS.map((speed) => (
+          <button
+            key={speed}
+            type="button"
+            onClick={() => onSpeedChange(speed)}
+            aria-pressed={playbackSpeed === speed}
+            className={`speed-btn min-h-[36px] rounded border border-transparent px-2 py-0.5 text-[10px] ${
+              playbackSpeed === speed
+                ? 'active'
+                : 'text-faint hover:text-ink-2'
+            }`}
+          >
+            {speed.toFixed(1)}x
+          </button>
+        ))}
+      </div>
+
+      <div className="h-4 w-px bg-l2" aria-hidden="true"></div>
+
+      <button
+        type="button"
+        onClick={onToggleFullscreen}
+        aria-label="切换全屏"
+        className="flex min-h-[40px] min-w-[40px] items-center justify-center text-muted transition-colors hover:text-ink"
+      >
+        <i className="fa-solid fa-expand" aria-hidden="true"></i>
+      </button>
+    </div>
+  );
+}
+
 export function CanvasView({ path }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<CanvasRenderer | null>(null);
@@ -23,6 +177,7 @@ export function CanvasView({ path }: Props) {
   const [tooltipText, setTooltipText] = useState<string>('--');
   const [tooltipLeft, setTooltipLeft] = useState<number>(0);
   const [showTooltip, setShowTooltip] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const isDraggingRef = useRef(false);
 
@@ -30,6 +185,13 @@ export function CanvasView({ path }: Props) {
     if (canvasRef.current && !rendererRef.current) {
       rendererRef.current = new CanvasRenderer(canvasRef.current);
     }
+  }, []);
+
+  // Track fullscreen so the HUD/controls can switch between inline bars and overlays.
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
   const drawPath = () => {
@@ -66,11 +228,11 @@ export function CanvasView({ path }: Props) {
 
   drawPathRef.current = drawPath;
 
-  // Redraw whenever the path or playback head changes.
+  // Redraw whenever the path, playback head or fullscreen state changes.
   useEffect(() => {
     drawPath();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, animProgress]);
+  }, [path, animProgress, isFullscreen]);
 
   // Keep the backing store in sync with layout (rotation / resize / fullscreen).
   useEffect(() => {
@@ -217,50 +379,9 @@ export function CanvasView({ path }: Props) {
         id="canvas-container"
         className="group relative overflow-hidden rounded-xl border border-l1 bg-sunken"
       >
-        {/* HUD Overlay */}
-        {(isAnimating || animProgress > 0) && trackerInfo && (
-          <div className="anim-overlay absolute left-3 top-3 z-10 sm:left-4 sm:top-4">
-            <div className="flex min-w-[190px] flex-col space-y-2 rounded-xl border border-l1 bg-surface/90 p-3 shadow-2xl backdrop-blur-xl sm:min-w-[210px] sm:space-y-3 sm:p-4">
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="flex items-center text-muted">
-                  <i
-                    className="fa-solid fa-backward-step mr-1.5 text-faint"
-                    aria-hidden="true"
-                  ></i>
-                  上一动作
-                </span>
-                <span className="max-w-[100px] truncate font-bold text-ink-2">
-                  {trackerInfo.prevMove}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-y border-l1 py-2">
-                <span className="flex items-center text-xs text-muted">
-                  <i
-                    className="fa-solid fa-person-skating mr-1.5 text-foot-left"
-                    aria-hidden="true"
-                  ></i>
-                  滑行状态
-                </span>
-                <span className="font-mono text-2xl font-black tracking-tighter text-foot-left">
-                  {trackerInfo.state}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="flex items-center text-muted">
-                  <i
-                    className="fa-solid fa-forward-step mr-1.5 text-move"
-                    aria-hidden="true"
-                  ></i>
-                  下一动作
-                </span>
-                <span className="max-w-[100px] truncate font-bold text-move">
-                  {trackerInfo.nextMove}
-                </span>
-              </div>
-            </div>
-          </div>
+        {/* Fullscreen HUD + controls: only rendered where there is room. */}
+        {isFullscreen && (
+          <TrackerCard info={trackerInfo} />
         )}
 
         {/* Progress control: thin visually, comfortable to touch. */}
@@ -322,55 +443,23 @@ export function CanvasView({ path }: Props) {
           )}
         </div>
 
-        {/* Controls Overlay: always visible on touch, hover on desktop. */}
-        <div
-          id="fullscreen-controls"
-          className="pointer-events-none absolute bottom-6 left-1/2 z-30 -translate-x-1/2 opacity-100 transition-opacity duration-300 focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100"
-        >
-          <div className="pointer-events-auto flex items-center space-x-4 rounded-full border border-l1 bg-surface/90 px-4 py-2 shadow-2xl backdrop-blur-xl sm:space-x-6 sm:px-6 sm:py-2.5">
-            <button
-              type="button"
-              onClick={toggleAnimation}
-              aria-label={isAnimating ? '暂停回放' : '开始回放'}
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center space-x-2 text-foot-left transition-colors hover:text-foot-left/80"
-            >
-              <i
-                className={`fa-solid ${isAnimating ? 'fa-pause' : 'fa-play'} text-lg`}
-                aria-hidden="true"
-              ></i>
-              <span className="hidden text-xs font-bold uppercase tracking-widest sm:inline">
-                {isAnimating ? '暂停' : '播放'}
-              </span>
-            </button>
-            <div className="h-4 w-px bg-l2"></div>
-            <div className="flex items-center space-x-1">
-              {SPEEDS.map((speed) => (
-                <button
-                  key={speed}
-                  type="button"
-                  onClick={() => setPlaybackSpeed(speed)}
-                  aria-pressed={playbackSpeed === speed}
-                  className={`speed-btn min-h-[36px] rounded border border-transparent px-2 py-0.5 text-[10px] ${
-                    playbackSpeed === speed
-                      ? 'active'
-                      : 'text-faint hover:text-ink-2'
-                  }`}
-                >
-                  {speed.toFixed(1)}x
-                </button>
-              ))}
+        {/* Fullscreen-only floating controls. */}
+        {isFullscreen && (
+          <div
+            id="fullscreen-controls"
+            className="pointer-events-none absolute bottom-6 left-1/2 z-30 -translate-x-1/2 opacity-100 transition-opacity duration-300 focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          >
+            <div className="pointer-events-auto flex items-center rounded-full border border-l1 bg-surface/90 px-4 py-2 shadow-2xl backdrop-blur-xl sm:px-6 sm:py-2.5">
+              <ControlsContent
+                isAnimating={isAnimating}
+                playbackSpeed={playbackSpeed}
+                onToggleAnimation={toggleAnimation}
+                onSpeedChange={setPlaybackSpeed}
+                onToggleFullscreen={toggleFullscreen}
+              />
             </div>
-            <div className="h-4 w-px bg-l2"></div>
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              aria-label="切换全屏"
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center text-muted transition-colors hover:text-ink"
-            >
-              <i className="fa-solid fa-expand" aria-hidden="true"></i>
-            </button>
           </div>
-        </div>
+        )}
 
         <canvas
           ref={canvasRef}
@@ -378,6 +467,22 @@ export function CanvasView({ path }: Props) {
           style={{ height: 'clamp(280px, 45vh, 560px)' }}
         />
       </div>
+
+      {/* Inline HUD + controls: fixed-height bars below the canvas, never cover the trail. */}
+      {!isFullscreen && (
+        <>
+          <TrackerBar info={trackerInfo} />
+          <div className="mt-2 flex h-11 items-center rounded-lg border border-l1 bg-surface-2/50 px-2">
+            <ControlsContent
+              isAnimating={isAnimating}
+              playbackSpeed={playbackSpeed}
+              onToggleAnimation={toggleAnimation}
+              onSpeedChange={setPlaybackSpeed}
+              onToggleFullscreen={toggleFullscreen}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }
